@@ -1165,6 +1165,15 @@
     var tasaDiaAccent = tasaDia >= 90 ? 'accent-good' : (tasaDia >= 75 ? 'accent-money' : 'accent-critical');
 
     renderPendientes();
+    /* Tarjeta Horas extra (2026-12-22, a pedido de la usuaria): cuando la
+       tabla Detalle de personal está en Despachos, la tarjeta muestra las
+       extras de Despachos con los mismos filtros de esa tabla (Fecha,
+       Buscar, Asistencia). En PDP sigue igual que antes. */
+    var heDesp = tableArea === 'DESP';
+    var heList = heDesp
+      ? applyAsistenciaFilter(getDespTableRows(document.getElementById('fSearch').value.trim() !== ''))
+      : filtered;
+    var heCosto = heDesp ? heList.reduce(function(s,r){ return s + costo(r); }, 0) : costoTotal;
     var grid = document.getElementById('kpiGrid');
     grid.innerHTML =
       kpiCard('Programados', programados, 'accent-blue', scopeLabel) +
@@ -1172,17 +1181,17 @@
       kpiCardFaltas(faltaron, counts, programados) +
       kpiCard('Sin registrar', sinRegistrar, 'accent-neutral', 'Aún sin marcar asistencia') +
       pendientesCardHTML(getFechaFiltered()) +
-      kpiCard('Horas extra', fmtMoney.format(Math.round(costoTotal)), 'accent-money', '');
+      kpiCard('Horas extra', fmtMoney.format(Math.round(heCosto)), 'accent-money', heDesp ? 'Despachos' : '');
 
     /* Detalle al pasar el cursor por la tarjeta Horas extra (2026-11-04):
        horas y valor de cada concepto para los registros filtrados. */
     var HE_TIPOS = [['hed','Hora extra diurna','HED'],['hen','Hora extra nocturna','HEN'],['rn','Recargo nocturno','RN'],
       ['rnd','Recargo nocturno dominical','RND'],['td','Dominical o festivo','TD'],
       ['hefd','Hora extra diurna dominical','HEFD'],['hefn','Hora extra nocturna dominical','HEFN']];
-    var heTip = '<b>'+(fechaSel === 'ALL' ? 'Todo el período' : DATE_LABELS[fechaSel])+'</b> &middot; '+fmtMoney.format(Math.round(costoTotal));
+    var heTip = '<b>'+(heDesp ? 'Despachos &middot; ' : '')+(fechaSel === 'ALL' ? 'Todo el período' : (DATE_LABELS[fechaSel] || fechaSel))+'</b> &middot; '+fmtMoney.format(Math.round(heCosto));
     var hayHe = false;
     HE_TIPOS.forEach(function(t){
-      var hrs = 0; filtered.forEach(function(r){ hrs += r[t[0]] || 0; });
+      var hrs = 0; heList.forEach(function(r){ hrs += r[t[0]] || 0; });
       if (!hrs) return;
       hayHe = true;
       heTip += '<div class="aus-tip-row"><span>'+t[1]+' ('+t[2]+') &middot; '+fmtNum(hrs)+' h</span><b>'+fmtMoney.format(Math.round(hrs*tarifas[t[0]]))+'</b></div>';
