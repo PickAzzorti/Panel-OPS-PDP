@@ -711,6 +711,7 @@
     .pv-scroll{max-height:max(420px,calc(100vh - 330px));overflow:auto;}
     #pvTable{min-width:1080px;border-collapse:separate;border-spacing:0;}
     #pvTable th{cursor:default;white-space:normal;text-align:center;vertical-align:bottom;position:sticky;top:0;background:var(--surface-1);z-index:2;}
+    #pvTable.pv-uno{min-width:0;width:100%;max-width:560px;}
     #pvTable td{text-align:center;padding:5px 8px;}
     #pvTable th:first-child,#pvTable td:first-child{text-align:left;position:sticky;left:0;background:var(--surface-1);z-index:1;}
     #pvTable th:first-child{z-index:3;}
@@ -779,6 +780,14 @@
         return '<tr><td>'+esc(d[0])+'</td>'+(d[1]?d[1].map(function(x,i){return !x?'<td>—</td>':'<td><span class="pv-n pv-'+x+'" role="img" aria-label="'+N[x]+'" title="'+P[i]+': '+N[x]+'"></span></td>';}).join('')+'<td><span class="pv-ev" title="'+cub(d[1])+' de '+P.length+' procesos en nivel calificado o experto"><i><b style="width:'+pct(cub(d[1]),P.length)+'%"></b></i><em>'+pct(cub(d[1]),P.length)+'%</em></span></td>':'<td colspan="8"><span class="badge neutral">Sin evaluar</span></td><td>—</td>')+'</tr>';
       }).join(''):'<tr class="empty-row"><td colspan="10">Nadie coincide con esos filtros.</td></tr>';
       T.tFoot.innerHTML='<tr><td>Calificados o expertos</td>'+P.map(function(x,i){var c=ev.filter(function(d){return d[1][i]===3||d[1][i]===4;}).length;return '<td><span class="pv-pct">'+pct(c,ev.length)+'%</span><span class="pv-de">'+c+' de '+ev.length+'</span></td>';}).join('')+'<td><span class="pv-pct">'+pct(tot,max)+'%</span><span class="pv-de">promedio</span></td></tr>';
+      /* Con un proceso elegido: solo Nombre y la columna de ese proceso */
+      T.classList.toggle('pv-uno',p!=='');
+      if(p!=='')Array.prototype.forEach.call(T.rows,function(tr){
+        var c=tr.cells;
+        if(c.length===10)for(var i=1;i<10;i++)c[i].style.display=i===+p+1?'':'none';
+        else if(c.length===3){c[1].colSpan=1;c[2].style.display='none';}
+        else c[0].colSpan=2;
+      });
       $('pvCount').textContent=L.length+' de '+D.length+' personas';
     }
     ['pvProc','pvNivel'].forEach(function(i){$(i).addEventListener('change',draw);});
