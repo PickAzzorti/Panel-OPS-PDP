@@ -614,7 +614,7 @@
 
   <div class="card chart-card aus-card" id="ausChartCard">
     <div class="chart-head">
-      <h3 id="ausChartTitle">Ausencias por d&iacute;a &middot; todo el per&iacute;odo</h3>
+      <h3 id="ausChartTitle">Ausencias injustificadas por d&iacute;a &middot; todo el per&iacute;odo</h3>
       <button class="toggle-table" data-target="ausTable">Ver tabla</button>
     </div>
     <div class="aus-filters">
@@ -1610,9 +1610,7 @@
      (sin registrar) no cuentan. Respeta Tipo personal / Género / Contrato
      (baseRecords) y muestra todo el período hasta hoy. */
   var AUS_TIPOS = [
-    {k:'AU',  label:'Ausencia injustificada', cls:'critical'},
-    {k:'IN',  label:'Incapacidad',            cls:'serious'},
-    {k:'VAC', label:'Vacaciones',             cls:'neutral'}
+    {k:'AU',  label:'Ausencia injustificada', cls:'critical'} /* solo AU desde 2026-12-31 */
   ];
   function renderAusChart(){
     var el = document.getElementById('ausChart');
@@ -1631,14 +1629,14 @@
     });
     var titleEl = document.getElementById('ausChartTitle');
     if (titleEl){
-      titleEl.innerHTML = 'Ausencias por d&iacute;a &middot; ' + (fechas.length
+      titleEl.innerHTML = 'Ausencias injustificadas por d&iacute;a &middot; ' + (fechas.length
         ? (fmtDateHuman(fechas[0]) + ' &ndash; ' + fmtDateHuman(fechas[fechas.length-1]))
         : 'sin datos en el rango') + ' &middot; sin domingos';
     }
     var idx = {};
     var byDate = fechas.map(function(d, i){
       idx[d] = i;
-      return {date:d, total:0, c:{AU:0, IN:0, VAC:0}};
+      return {date:d, total:0, c:{AU:0}};
     });
     base.forEach(function(r){
       var i = idx[r.fecha];
@@ -1648,7 +1646,7 @@
     });
 
     /* Resumen */
-    var tot = {AU:0, IN:0, VAC:0}, grand = 0, pico = null;
+    var tot = {AU:0}, grand = 0, pico = null;
     byDate.forEach(function(b){
       AUS_TIPOS.forEach(function(t){ tot[t.k] += b.c[t.k]; });
       grand += b.total;
@@ -1658,7 +1656,7 @@
     var sum = '<span class="chip neutral">Total: <b>'+grand+'</b></span>' +
               '<span class="chip neutral">Promedio diario: <b>'+prom.toFixed(1).replace('.', ',')+'</b></span>';
     if (pico && pico.total > 0) sum += '<span class="chip critical">Pico: '+pico.total+' &middot; '+DATE_LABELS[pico.date]+'</span>';
-    AUS_TIPOS.forEach(function(t){ if (tot[t.k]) sum += '<span class="chip '+t.cls+'">'+t.k+' '+tot[t.k]+'</span>'; });
+    if (AUS_TIPOS.length > 1) AUS_TIPOS.forEach(function(t){ if (tot[t.k]) sum += '<span class="chip '+t.cls+'">'+t.k+' '+tot[t.k]+'</span>'; });
     document.getElementById('ausSummary').innerHTML = sum;
 
     if (!byDate.length){
@@ -1707,8 +1705,8 @@
     /* Zonas de hover por fecha (columna completa) */
     byDate.forEach(function(b, i){
       var x0 = i === 0 ? padL - step/2 : X(i) - step/2;
-      var tip = '<b>'+DATE_LABELS[b.date]+'</b> &middot; '+b.total+' ausencia'+(b.total===1?'':'s');
-      AUS_TIPOS.forEach(function(t){
+      var tip = '<b>'+DATE_LABELS[b.date]+'</b> &middot; '+b.total+(b.total===1?' ausencia injustificada':' ausencias injustificadas');
+      if (AUS_TIPOS.length > 1) AUS_TIPOS.forEach(function(t){
         if (b.c[t.k]) tip += '<div class="aus-tip-row"><span>'+t.label+' ('+t.k+')</span><b>'+b.c[t.k]+'</b></div>';
       });
       svg += '<rect class="aus-hit" data-i="'+i+'" data-tip="'+tip.replace(/"/g,'&quot;')+'" x="'+x0+'" y="'+padT+'" width="'+step+'" height="'+plotH+'"/>';
@@ -1730,17 +1728,11 @@
     });
 
     /* Tabla */
-    var tbl = '<table class="data-table-mini"><thead><tr><th>Fecha</th>';
-    AUS_TIPOS.forEach(function(t){ tbl += '<th title="'+t.label+'">'+t.k+'</th>'; });
-    tbl += '<th>Total</th></tr></thead><tbody>';
+    var tbl = '<table class="data-table-mini"><thead><tr><th>Fecha</th><th>Ausencias injustificadas</th></tr></thead><tbody>';
     byDate.slice().reverse().forEach(function(b){
-      tbl += '<tr><td>'+DATE_LABELS[b.date]+'</td>';
-      AUS_TIPOS.forEach(function(t){ tbl += '<td>'+b.c[t.k]+'</td>'; });
-      tbl += '<td><b>'+b.total+'</b></td></tr>';
+      tbl += '<tr><td>'+DATE_LABELS[b.date]+'</td><td>'+b.total+'</td></tr>';
     });
-    tbl += '<tr style="font-weight:700;"><td>Total</td>';
-    AUS_TIPOS.forEach(function(t){ tbl += '<td>'+tot[t.k]+'</td>'; });
-    tbl += '<td>'+grand+'</td></tr></tbody></table>';
+    tbl += '<tr style="font-weight:700;"><td>Total</td><td>'+grand+'</td></tr></tbody></table>';
     document.getElementById('ausTable').innerHTML = tbl;
   }
   (function(){
