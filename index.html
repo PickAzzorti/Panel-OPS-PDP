@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard Control Personal PDP</title>
+<meta name="claude:search" content="Dashboard de control de personal del área PDP, en dos pestañas: asistencia, horas extra y su costo, ausencias por día y checklist de programación revisada; y matriz de polivalencia de Picking. Se filtra por fecha, turno, contrato o persona. Tema oscuro con tarjetas, tablas y gráficas.">
 </head><body>
 <style>
   :root{
@@ -487,6 +488,21 @@
     <p class="meta" id="genMeta"></p>
   </header>
 
+  <style>
+    .tabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--border-strong);overflow-x:auto;}
+    .tab-btn{font-family:inherit;font-size:15px;font-weight:700;padding:11px 18px;border:none;border-bottom:3px solid transparent;margin-bottom:-1px;background:transparent;color:var(--text-muted);cursor:pointer;white-space:nowrap;}
+    .tab-btn:hover{color:var(--text-primary);}
+    .tab-btn[aria-selected="true"]{color:var(--text-primary);border-bottom-color:var(--accent);}
+    .tab-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px;}
+    @media (max-width:600px){ .tab-btn{font-size:13.5px;padding:11px 10px;} }
+  </style>
+  <div class="tabs" role="tablist" aria-label="Secciones del dashboard">
+    <button type="button" class="tab-btn" role="tab" id="tabBtnDash" aria-controls="tabDash" aria-selected="true">Personal y horas extra</button>
+    <button type="button" class="tab-btn" role="tab" id="tabBtnPoli" aria-controls="tabPoli" aria-selected="false" tabindex="-1">Matriz de polivalencia y seguimiento</button>
+  </div>
+  <div id="tabDash" role="tabpanel" aria-labelledby="tabBtnDash">
+
+
   <div class="card filters">
     <div class="field">
       <label for="fFechaBtn">Fecha</label>
@@ -672,6 +688,122 @@
     Despachos: datos de <strong>MATRIZ LIQUIDADOR EXTRAS DESPACHOS.xlsm</strong>, hoja "BD INFO", con las mismas tarifas de PDP. Suma en Total $ en extras y Distribución del gasto; en Detalle de personal se ve con el selector PDP / Despachos.
     Este archivo funciona sin conexión a internet.
   </footer>
+  </div>
+  <div id="tabPoli" role="tabpanel" aria-labelledby="tabBtnPoli" style="display:none;">
+  <!-- Matriz de polivalencia (2026-12-30). Fuente: Matriz_de_polivalencia_Picking.xlsx, hoja "Matriz de polivalencia" -->
+  <style>
+    .pv-card{margin-bottom:18px;}
+    .pv-card .aus-filters{margin-top:4px;}
+    .pv-card .aus-filters .count-pill{align-self:center;}
+    .pv-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 12px;font-size:12px;color:var(--text-secondary);}
+    .pv-legend span{display:inline-flex;align-items:center;gap:6px;}
+    .pv-n{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:14px;height:14px;flex:none;border-radius:50%;font-size:12px;font-weight:800;}
+    /* Colores del Excel base: negro, rojo, amarillo, verde y azul */
+    .pv-1{background:#000;box-shadow:0 0 0 1px #8f98a8;} .pv-2{background:#ff0000;} .pv-3{background:#ffc000;}
+    .pv-4{background:#00b050;} .pv-5{background:#0070c0;}
+    .pv-ev{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;}
+    .pv-ev i{display:block;width:70px;height:7px;border-radius:4px;background:var(--grid);overflow:hidden;}
+    .pv-ev i b{display:block;height:100%;border-radius:4px;background:var(--accent);}
+    .pv-ev em{font-style:normal;min-width:38px;text-align:right;}
+    .pv-pct{display:block;font-size:14px;} .pv-de{display:block;font-size:11px;font-weight:500;color:var(--text-muted);}
+    .pv-sum{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 14px;}
+    .pv-sum div{font-size:12.5px;color:var(--text-muted);} .pv-sum strong{display:block;font-size:26px;font-weight:800;color:var(--text-primary);line-height:1.2;}
+    .pv-scroll{max-height:max(420px,calc(100vh - 330px));overflow:auto;}
+    #pvTable{min-width:1080px;border-collapse:separate;border-spacing:0;}
+    #pvTable th{cursor:default;white-space:normal;text-align:center;vertical-align:bottom;position:sticky;top:0;background:var(--surface-1);z-index:2;}
+    #pvTable td{text-align:center;padding:5px 8px;}
+    #pvTable th:first-child,#pvTable td:first-child{text-align:left;position:sticky;left:0;background:var(--surface-1);z-index:1;}
+    #pvTable th:first-child{z-index:3;}
+    #pvTable th.pv-sel{color:var(--accent-ink);}
+    #pvTable tfoot td{position:sticky;bottom:0;z-index:2;font-weight:700;background:var(--surface-2);border-top:2px solid var(--border-strong);padding:9px 8px;}
+    #pvTable tfoot td:first-child{background:var(--surface-2);z-index:3;}
+    @media (max-width:600px){ .pv-ev i{display:none;} #pvTable td:first-child{white-space:normal;max-width:130px;} }
+  </style>
+  <div class="card table-card pv-card" id="pvCard">
+    <div class="table-head"><h3>Matriz de polivalencia y seguimiento</h3></div>
+    <div class="pv-sum" id="pvSum"></div>
+    <div class="aus-filters">
+      <div class="field"><label for="pvProc">Proceso</label><select id="pvProc"><option value="">Todos los procesos</option></select></div>
+      <div class="field"><label for="pvNivel">Nivel</label><select id="pvNivel">
+        <option value="">Todos los niveles</option><option value="34">Puede cubrir (calificado o experto)</option><option value="4">Experto</option>
+        <option value="3">Calificado</option><option value="2">Alguna vez</option><option value="1">Nunca</option>
+        <option value="5">En capacitaci&oacute;n</option><option value="0">Sin evaluar</option></select></div>
+      <div class="field"><label for="pvBuscar">Buscar nombre</label><input type="text" id="pvBuscar" placeholder="Ej. Camelo" autocomplete="off"></div>
+      <button type="button" class="btn ghost" id="pvReset">Limpiar</button>
+      <span class="count-pill" id="pvCount" aria-live="polite"></span>
+    </div>
+    <div class="pv-legend">
+      <span><b class="pv-n pv-1"></b>Nunca lo ha realizado</span><span><b class="pv-n pv-2"></b>Alguna vez lo ha realizado</span>
+      <span><b class="pv-n pv-3"></b>Calificado y eficiente</span><span><b class="pv-n pv-4"></b>Experto, puede ense&ntilde;ar</span>
+      <span><b class="pv-n pv-5"></b>En capacitaci&oacute;n, requiere acompa&ntilde;amiento</span>
+    </div>
+    <div class="table-scroll pv-scroll" tabindex="0" role="region" aria-label="Matriz de polivalencia">
+      <table class="main" id="pvTable"><thead></thead><tbody></tbody><tfoot></tfoot></table>
+    </div>
+    <p class="corte-note" id="pvNote"></p>
+  </div>
+  <script id="pv-data" type="application/json">[["MILEDIS SIERRA",[4,4,4,4,4,4,4,2]],["DARLY HERRERA",[4,4,4,4,4,4,4,2]],["ROSALBA DEVIA",[4,4,4,4,4,4,4,2]],["ALEX AVILA",[4,4,4,4,4,4,4,2]],["YELSY SALAZAR",[4,4,4,4,4,4,4,4]],["DIANA CAMELO",[4,4,4,4,4,4,4,4]],["GISEELL GUAQUETA",[4,4,4,4,4,4,4,4]],["LOZANO CLAUDIA",[4,4,4,4,4,4,3,4]],["CRISTIAN LEO",[4,4,3,4,4,4,4,1]],["ANGELICA RONCANCIO",[4,4,4,4,4,4,3,3]],["MARTHA GUITIERREZ",[4,4,4,4,4,4,4,4]],["CLAUDIA RODRIGUEZ",[4,4,4,4,4,4,4,3]],["JHOAN NIETO",[4,4,3,4,4,4,4,4]],["ANDRIANA RODRIGUEZ",[4,4,4,4,4,4,4,4]],["YURY BONILLA",[4,4,4,4,4,4,4,4]],["MARIA VELAZCO",[4,4,4,4,4,4,4,3]],["INGRID ARCOS",[4,4,4,4,4,4,3,2]],["ESPERANZA GUZMAN",[4,4,4,4,4,4,4,1]],["MILDRETH OLIVEROS",[4,4,1,4,4,4,4,4]],["MARIZZA OVIEDO",[4,4,2,4,4,4,4,1]],["ROSA RODRIGUEZ",[4,4,2,4,4,4,4,1]],["CAROLINA BAQUERO",[4,4,4,4,4,4,4,2]],["JHOANA JUEZ",[4,4,1,4,4,4,4,1]],["ANGELA SANCHEZ",[4,4,3,4,4,4,4,4]],["ANDREA OVALLE",[4,4,1,4,4,4,4,1]],["CHARLIE PIRAGUA",[1,2,1,2,2,4,4,1]],["YAQUELIN CORTEZ",[4,4,3,4,4,4,4,3]],["KEVIN CASTELLON",[2,3,1,4,4,4,4,1]],["FELIPE NONTOA",[1,3,1,4,4,4,4,1]],["BIANETH RODRIGUEZ",[4,4,3,4,4,4,4,1]],["YOSNEIRA FERNANDEZ",[2,4,1,4,4,4,4,1]],["SAIDA GALVIS",[3,4,2,4,4,4,4,4]],["JENNIFER AGUDELO",null],["YASBLEIDY GUERRERO",null],["LEIDYS LOZANO",null],["MARIELA BARON",null],["LEIDY SUAREZ",null],["YESMI ZABALET",null],["CARDENAS DIANA",null],["DAVID RODRIGUEZ",null],["YENIFER GONZALEZ",null],["DIAZ VEGA NETY LUZ",null],["EVELYN FLOREZ",null],["HERNANDEZ DIAZ FABIAN",null],["PEREZ PENA VIVIANA",null],["BILARDO FLOREZ",null],["JOSE MOLINA",null],["MARIA JOSE OROZCO",null],["KELLY JOHANA REY",null],["YUNETH PAOLA CAMPO",null],["JUAN DAVID CANON",null],["CHAVEZ DIANA SOFIA",null],["JEISSON DAVID LOTERO",null],["TORRES DIAZ JESUS DAVID",null],["YAN CARLOS HERAZO",null],["INGRIT LORENA VELASCO",null],["ESPANA JIMENEZ YICETH PAOLA",null],["HERRERA BALLESTEROS EDELVIR",null],["VICTOR VILLANUEVA",null],["ESCOBAR PAEZ TATIANA",null],["BLEIMI MAHECHA",null],["WENDY MEJIA",null],["JAVID BARRIOS",null],["ANDREA SANTOS",null],["MAIRA ALEJANDRA GOMEZ",null],["HERNANDEZ LINA MARCELA",null],["CLAUDIA LEON",null],["MORENO LAURA DALLAN",null],["MARIA FERNANDA NEGRETE",null],["TOBAR CUELTAN LEIDY NAYELY",null],["TRESPALACIOS PANCHO REGINA",null]]</script>
+  <script>
+  (function(){
+    var P=['Inducción','Picking línea embalaje','Certificación','Abastecimiento','Módulo devolución','Armadora','Sellado','Control de inventario'];
+    var N={1:'Nunca lo ha realizado',2:'Alguna vez lo ha realizado',3:'Calificado y eficiente',4:'Experto, puede enseñar',5:'En capacitación, requiere acompañamiento'};
+    var D=JSON.parse(document.getElementById('pv-data').textContent);
+    var $=function(i){return document.getElementById(i);}, T=$('pvTable');
+    var ev=D.filter(function(d){return d[1];});
+    function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
+    function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    P.forEach(function(p,i){var o=document.createElement('option');o.value=i;o.textContent=p;$('pvProc').appendChild(o);});
+    function cub(v){return v.filter(function(x){return x===3||x===4;}).length;}
+    function pct(a,b){return b?Math.round(a/b*100):0;}
+    var tot=ev.reduce(function(a,d){return a+cub(d[1]);},0), max=ev.length*P.length;
+    $('pvSum').innerHTML='<div><strong>'+pct(tot,max)+'%</strong>Evolución del equipo evaluado</div><div><strong>'+pct(ev.length,D.length)+'%</strong>Personas evaluadas ('+ev.length+' de '+D.length+')</div>';
+    function draw(){
+      var p=$('pvProc').value,n=$('pvNivel').value,q=norm($('pvBuscar').value);
+      function ok(x){return n==='34'?(x===3||x===4):x===+n;}
+      var L=D.filter(function(d){
+        if(q&&norm(d[0]).indexOf(q)<0)return false;
+        if(n==='0')return !d[1];
+        if(!n)return p===''||!!d[1];
+        if(!d[1])return false;
+        return p!==''?ok(d[1][+p]):d[1].some(ok);
+      });
+      /* 4 y 3 primero; 5 (en capacitación) no es un nivel superior a 4 */
+      var peso={4:4,3:3,5:2.5,2:2,1:1};
+      L.sort(function(a,b){
+        if(!a[1]!==!b[1])return a[1]?-1:1;
+        if(p!==''&&a[1]&&b[1]&&a[1][+p]!==b[1][+p])return peso[b[1][+p]]-peso[a[1][+p]];
+        return a[0].localeCompare(b[0],'es');
+      });
+      T.tHead.innerHTML='<tr><th scope="col">Nombre</th>'+P.map(function(x,i){return '<th scope="col"'+(p===String(i)?' class="pv-sel"':'')+'>'+x+'</th>';}).join('')+'<th scope="col">Evolución</th></tr>';
+      T.tBodies[0].innerHTML=L.length?L.map(function(d){
+        return '<tr><td>'+esc(d[0])+'</td>'+(d[1]?d[1].map(function(x,i){return '<td><span class="pv-n pv-'+x+'" role="img" aria-label="'+N[x]+'" title="'+P[i]+': '+N[x]+'"></span></td>';}).join('')+'<td><span class="pv-ev" title="'+cub(d[1])+' de '+P.length+' procesos en nivel calificado o experto"><i><b style="width:'+pct(cub(d[1]),P.length)+'%"></b></i><em>'+pct(cub(d[1]),P.length)+'%</em></span></td>':'<td colspan="8"><span class="badge neutral">Sin evaluar</span></td><td>—</td>')+'</tr>';
+      }).join(''):'<tr class="empty-row"><td colspan="10">Nadie coincide con esos filtros.</td></tr>';
+      T.tFoot.innerHTML='<tr><td>Calificados o expertos</td>'+P.map(function(x,i){var c=ev.filter(function(d){return d[1][i]===3||d[1][i]===4;}).length;return '<td><span class="pv-pct">'+pct(c,ev.length)+'%</span><span class="pv-de">'+c+' de '+ev.length+'</span></td>';}).join('')+'<td><span class="pv-pct">'+pct(tot,max)+'%</span><span class="pv-de">promedio</span></td></tr>';
+      $('pvCount').textContent=L.length+' de '+D.length+' personas';
+    }
+    ['pvProc','pvNivel'].forEach(function(i){$(i).addEventListener('change',draw);});
+    $('pvBuscar').addEventListener('input',draw);
+    $('pvReset').addEventListener('click',function(){$('pvProc').value='';$('pvNivel').value='';$('pvBuscar').value='';draw();});
+    $('pvNote').textContent='Fuente: Matriz de polivalencia Picking (Excel), cargada el 30 dic 2026. '+ev.length+' personas evaluadas y '+(D.length-ev.length)+' sin evaluar. Evolución = procesos en nivel calificado o experto sobre los '+P.length+' procesos. La fila final cuenta solo a las evaluadas. Los filtros de la otra pestaña no afectan esta tabla.';
+    draw();
+  })();
+  </script>
+  </div>
+  <script>
+  (function(){
+    var b=[document.getElementById('tabBtnDash'),document.getElementById('tabBtnPoli')];
+    var p=[document.getElementById('tabDash'),document.getElementById('tabPoli')];
+    function ver(i){
+      b.forEach(function(x,k){x.setAttribute('aria-selected',k===i?'true':'false');x.tabIndex=k===i?0:-1;p[k].style.display=k===i?'':'none';});
+      if(i===0)window.dispatchEvent(new Event('resize')); /* la gráfica de ausencias toma su ancho al mostrarse */
+    }
+    b.forEach(function(x,i){
+      x.addEventListener('click',function(){ver(i);});
+      x.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();ver(1-i);b[1-i].focus();}});
+    });
+  })();
+  </script>
+
 
 </div>
 
